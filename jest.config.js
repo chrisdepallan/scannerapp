@@ -1,29 +1,20 @@
 // Two Jest projects:
-//  - "data": pure-Node logic (repo, parsers) tested against better-sqlite3.
-//    These need no React Native runtime, so they run fast under ts-jest/node.
+//  - "data": pure-Node logic (repo, parsers) tested against the official SQLite WASM
+//    build (ships FTS5, no native toolchain). That package is ESM-only, so this project
+//    runs in Jest's ESM mode (see the `test` script: node --experimental-vm-modules).
 //  - Component tests (jest-expo) will be added alongside UI work; kept out of the
 //    default logic run so the offline core stays independently verifiable.
 module.exports = {
   projects: [
     {
       displayName: 'data',
-      preset: 'ts-jest',
       testEnvironment: 'node',
       testMatch: ['<rootDir>/src/**/__tests__/**/*.test.ts'],
+      extensionsToTreatAsEsm: ['.ts'],
       transform: {
-        '^.+\\.ts$': [
-          'ts-jest',
-          {
-            tsconfig: {
-              // Repo/logic tests only ever run in Node, so we can relax the RN-y
-              // module settings and just compile plain TS/CommonJS.
-              module: 'commonjs',
-              esModuleInterop: true,
-              strict: true,
-              skipLibCheck: true,
-            },
-          },
-        ],
+        // Self-contained tsconfig (does NOT extend expo/tsconfig.base) so logic tests
+        // compile in plain Node without the RN/Expo type graph installed.
+        '^.+\\.ts$': ['ts-jest', { useESM: true, tsconfig: '<rootDir>/tsconfig.jest.json' }],
       },
     },
   ],

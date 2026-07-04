@@ -1,14 +1,26 @@
-import Database from 'better-sqlite3';
-import { betterSqliteAdapter } from '../db/betterSqliteAdapter';
+import { sqliteWasmAdapter, type WasmDB } from '../db/sqliteWasmAdapter';
 import { initSchema } from '../db/schema';
 import { createRepo, defaultTitle, type Repo } from '../repo';
 import type { Db } from '../db/types';
 import type { NewPageInput } from '../types';
 
+// The official SQLite WASM build is ESM (this suite runs in Jest's ESM mode). `.default`
+// is the async init factory. We initialise the module once, then spin a fresh in-memory
+// DB per test (see beforeEach) so cases stay isolated.
+type Sqlite3 = { oo1: { DB: new (filename: string) => WasmDB } };
+let sqlite3: Sqlite3;
+
+beforeAll(async () => {
+  const mod = (await import('@sqlite.org/sqlite-wasm')) as unknown as {
+    default: () => Promise<Sqlite3>;
+  };
+  sqlite3 = await mod.default();
+});
+
 /** Deterministic deps: monotonic clock + counter ids so assertions are stable. */
-function makeRepo(): { repo: Repo; db: Db; sqlite: Database.Database } {
-  const sqlite = new Database(':memory:');
-  const db = betterSqliteAdapter(sqlite);
+function makeRepo(): { repo: Repo; db: Db; sqlite: WasmDB } {
+  const sqlite = new sqlite3.oo1.DB(':memory:');
+  const db = sqliteWasmAdapter(sqlite);
   let clock = 1_700_000_000_000;
   let counter = 0;
   const repo = createRepo(db, {
